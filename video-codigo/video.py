@@ -5,10 +5,10 @@ def pun():
     p=(U/BT)%1; b=int(U/BT)%4==0
     return 1+(.065 if b else .035)*np.exp(-p*4.5)
 def kick():
-    q=min([U-x for x in (3,4.5,6,7.5,9,12,13.5,14.25,16.5,18.75,21.75,24) if U>=x] or [9]); return q
+    q=min([U-x for x in (3,5.25,7.5,9,11.25,17.25,18.75,19.5,22.5,26.25,31.5,33.75) if U>=x] or [9]); return q
 import tecido,cena
 import sys,subprocess,numpy as np
-from PIL import Image,ImageDraw
+from PIL import Image,ImageDraw,ImageFont
 W,H=360,640; FPS=30; D=END
 A=tecido.build(); A['sarc']=tecido.sarc(); A['snap']=tecido.sarc(True)
 rng=np.random.default_rng(7)
@@ -25,6 +25,25 @@ def keys(t,ks):
             x=ss(t,p[0],q[0]); return tuple(lerp(u,v,x) for u,v in zip(p[1:],q[1:]))
     return ks[-1][1:]
 # ---- sprites
+MARK={}
+FRAG=[(62,-8),(-70,6),(20,26),(38,14),(-44,-12),(-8,18),(4,-10)]     # posicao de cada resto em volta da lesao
+def olhos(d,x,y,s,lx,ly,humor):
+    r=max(2,s*.105); lx=max(-1,min(1,lx)); ly=max(-1,min(1,ly)); g=s*.15
+    if humor=='fome': r*=1.15
+    for k in(-1,1):
+        X,Y=x+k*g,y; 
+        if humor=='feliz': d.arc((X-r,Y-r*.6,X+r,Y+r*1.4),180,360,fill=(30,10,22),width=max(2,int(r*.5))); continue
+        d.ellipse((X-r-1,Y-r*1.2-1,X+r+1,Y+r*1.2+1),fill=(30,10,22)); d.ellipse((X-r,Y-r*1.2,X+r,Y+r*1.2),fill=(255,255,250)); p=max(1,r*(.55 if humor!='susto' else .35)); d.ellipse((X+lx*r*.4-p,Y+ly*r*.4-p,X+lx*r*.4+p,Y+ly*r*.4+p),fill=(16,8,20))
+        if humor in('bravo','foco','fome'): d.line((X-k*r*1.2,Y-r*.7,X+k*r*1.3,Y-r*1.7),fill=(30,10,22),width=max(2,int(r*.55)))
+def bocao(d,x,y,w,a):
+    h=max(2,w*(.12+.62*a)); d.ellipse((x-w/2-2,y-h*.3-2,x+w/2+2,y+h+2),fill=(40,10,14)); d.ellipse((x-w/2,y-h*.3,x+w/2,y+h),fill=(110,16,28))
+    if a>.3: d.ellipse((x-w*.25,y+h*.45,x+w*.25,y+h*.95),fill=(226,86,96))
+    n=5; t_=min(h*.4,w*.2)
+    for i in range(n): X=x-w*.38+i*w*.76/n; d.polygon([(X,y-h*.12),(X+w*.76/n,y-h*.12),(X+w*.38/n,y-h*.12+t_)],fill=(255,250,236))
+def capacete(d,x,y,w):
+    d.pieslice((x-w/2-1,y-w*.42-1,x+w/2+1,y+w*.44+1),180,360,fill=(70,36,6)); d.pieslice((x-w/2,y-w*.42,x+w/2,y+w*.42),180,360,fill=(255,200,40)); d.rectangle((x-w*.64,y-1,x+w*.64,y+max(1,w*.09)),fill=(255,224,96),outline=(70,36,6)); d.rectangle((x-w*.07,y-w*.44,x+w*.07,y-2),fill=(255,240,160))
+def estrela(d,x,y,r):
+    for k in range(8): a=k*np.pi/4; d.line((x+np.cos(a)*r*.6,y+np.sin(a)*r*.6,x+np.cos(a)*r*1.2,y+np.sin(a)*r*1.2),fill=(255,250,210),width=2)
 SP=tecido.sprites(); SP['hand']=cena.mao_halter()
 cache={}
 def spr(n,size,ang=0,sq=1.0):
@@ -45,21 +64,24 @@ small=rng.random((160,90)); NOI=np.array(Image.fromarray((small*255).astype(np.u
 DI=np.stack([np.hypot((wx-x)/110,(wy-y-4)/56)+NOI*.45 for x,y in TE])
 HEAT=np.max([np.exp(-(((wx-x)/130)**2+((wy-y)/60)**2)) for x,y in TE],0)
 sa=A['sec2'].astype(int); NERVE=(sa[...,0]>190)&(sa[...,1]>130)&(sa[...,2]<120)&(wy>394)&(wy<436)
-REP=[27.7]*7
+REP=[27.8]*7
 def openness(t):
     if t<19: 
         return [min(1,ss(t,9.0,9.3)+.0) for i in range(7)]
     return [1-ss(t,r,r+.75) for r in REP]
-ZAPS=[20.3,21.0,21.93]
+ZAPS=[20.3,21.0,21.7]
 def pux(t):   # quanto o braco esta esticado durante a cena da dor
     return max([0]+[ss(t,q-.22,q)*(1-ss(t,q+.28,q+.5)) for q in ZAPS])
 def cam(t):
-    return keys(t,[(2.8,360,650,.5),(3.7,360,650,.5),(5.3,360,690,.95),(5.6,HX,HY,1.05),(9.35,HX,HY,1.75),(9.9,HX,HY,1.6),(10.8,360,690,1.0),(12.4,360,680,.95),(17.1,360,665,.88),
-      (19.6,360,650,.88),(22.3,360,650,.88),(23.1,360,690,1.1),(28.6,360,695,1.1),(30.3,360,650,.55),(31,360,650,.55)])
+    return keys(t,[(2.8,360,640,.5),(4.6,360,640,.5),(5.35,360,690,.95),(5.6,HX,HY,1.05),(9.35,HX,HY,1.75),(9.9,HX,HY,1.6),(10.4,360,700,1.35),(11.8,360,700,1.2),(12.4,360,665,1.25),(12.65,360,672,1.75),(13.0,360,680,1.7),(13.5,360,700,1.2),(14.4,360,700,1.3),(14.75,360,670,.85),(15.5,360,670,.95),(15.8,360,640,1.2),(16.4,360,640,1.2),(17.1,360,660,.88),
+      (19.6,360,650,.88),(22.3,360,660,.95),(22.75,440,700,1.5),(23.2,430,700,1.45),(23.7,360,700,1.2),(25.6,360,700,1.3),(26.2,360,700,1.05),(26.6,360,700,1.25),(27.9,360,704,1.55),(28.3,360,700,1.15),(29.2,360,690,.95),(30.4,360,650,.55),(31,360,650,.55)])
+def bate(n=1): return np.exp(-((U/BT)%n)*4)
 def state(t):
     h=1+.05*np.sin(t*2*np.pi/1.2)*.12
     s=1.0
     if t<9: s=1+.16*(.5-.5*np.cos(U*2*np.pi/(2*BT)))
+    if 14.5<t<16.8: h+=.05*bate()*ss(t,14.5,14.7)
+    if 28.7<t<30.65: s=1-.13*(.5-.5*np.cos(U*2*np.pi/(2*BT)))
     if 9.4<t<19: h+=.13*ss(t,12.8,16)
     if 19<t<26.5: h+=.13*(1-ss(t,23.5,26.3))
     if t>26.3: h+=.075*ss(t,28,30.2)+.05*ss(t,29,30)*np.exp(-((U/BT)%1)*4)
@@ -68,7 +90,7 @@ def state(t):
     return h,s,inf
 def section(t):
     cx,cy,z=cam(t); h,s,inf=state(t)
-    q=kick(); z*=pun(); cx+=26*np.sin(U*1.5); cy+=10*np.sin(U*2.1)
+    q=kick(); z*=pun(); MARK.clear(); cx-=24*ss(t,9.8,10.5)*(1-ss(t,29,30)); z*=1+.10*max([0]+[np.exp(-(U-m)*9) for m in MORDIDA+GRUDA if U>=m]); cx+=26*np.sin(U*1.5); cy+=10*np.sin(U*2.1)
     e_=0; shx=int(e_*np.sin(U*88)); shy=int(e_*np.cos(U*71))
     if 19.5<t<22.4:
         for q in ZAPS:
@@ -99,7 +121,7 @@ def section(t):
     elif t>=15.5:
         c=G('inf2') if t<25.8 else G('rep2')
         if t<25.8: c=tran(c,'rep2',23.2,25.7,hz,(255,226,150))
-        else: c=tran(c,'heal2',27.2,29.5,hz,(255,214,214))
+        else: c=tran(c,'heal2',27.6,28.9,hz,(255,214,214))
     if 12.6<t<24: g=HEAT[iy,ix]*np.exp(-((U/BT)%1)*3)*.30; g=np.floor(g*6+bay)/6*inm; c=c*(1-g[...,None])+np.array([255,70,40])*g[...,None]
     # holofote: o que nao importa agora fica escuro
     foc=ss(t,10.2,11)*(1-ss(t,28.8,29.8)) if t>9.9 else 0
@@ -108,7 +130,7 @@ def section(t):
     # nerve signal
     nz=NERVE[iy,ix]&(ym<M0+2)&(t<23)
     if 19.5<t<22.4 or 15<t<17.2:
-        for q in (ZAPS if t>19 else [15.6,16.4]):
+        for q in (ZAPS if t>19 else [16.05,16.4]):
             d=(t-q-.16)*1500
             if d>0:
                 for x0 in(HX,): 
@@ -116,14 +138,14 @@ def section(t):
     im=Image.fromarray(np.clip(c,0,255).astype(np.uint8)); P=lambda X,Y:((X-cx)*z+W/2-shx,(((M1-(M1-Y)*h) if M0<=Y<=M1 else (Y-(M0-top) if Y<M0 else Y))-cy)*z+H/2-shy)
     dr=ImageDraw.Draw(im)
     # nerve branches
-    nb=ss(t,14.4,15.4) if t<19 else 1-ss(t,25,27)
+    nb=ss(t,15.45,15.9) if t<19 else 1-ss(t,25,27)
     if nb>0:
         for i in(0,):
             X,Y=HX,HY-30; pts=[(X+14*np.sin(k*1.1+i)*(1-k/12),lerp(416,Y,k/12)) for k in range(int(12*nb)+1)]
-            pp=[P(*p) for p in pts]
+            pp=[P(*p) for p in pts]; MARK['nervo']=pp[len(pp)//2]
             if len(pp)>1:
                 dr.line(pp,fill=(70,30,12),width=8); dr.line(pp,fill=(250,200,60),width=4); dr.line(pp,fill=(255,240,160),width=1)
-                for q in (ZAPS if t>19 else [15.45,16.25]):
+                for q in (ZAPS if t>19 else [16.05,16.4]):
                     k=12-(t-q)*70
                     if 0<k<len(pp): a=pp[int(k)]; dr.ellipse((a[0]-8,a[1]-8,a[0]+8,a[1]+8),fill=(255,255,235),outline=(255,170,40))
     S=z
@@ -147,34 +169,67 @@ def section(t):
             X,Y=TE[i%7]; ph=(t*(.16+.1*(i*37%10)/10)+i*.618)%1; a=i*2.4
             px,py=P(X+np.cos(a)*ph*150+6*np.sin(t*3+i),min(868,max(446,Y+np.sin(a)*ph*60)))
             put(im,'ball' if i%3 else 'rbc',px,py,(11+(i%4)*3)*S*(1-.4*ph))
-    # torn fragments (eaten by macrophages)
-    if 9.8<t<25.6:
+    # restos da fibra: saltam na ruptura e somem a cada mordida
+    if 9.6<t<26.2:
         for i in range(7):
-            X,Y=TE[i%7]; sz=ss(t,9.6,10.2) if t<19 else 1-ss(t,22.9+i*.17,23.3+i*.17)
-            if sz>0: px,py=P(X+(-1)**i*(26+i*7)+5*np.sin(t*1.3+i),min(864,Y+14*np.sin(i*3+t*.9))); put(im,'frag',px,py,34*S*sz,i*50+t*12)
-    if 13.0<t<26:
-        v=ss(t,13,15) if t<19 else 1-ss(t,22.6,25)
-        for i in range(int(12*v)):
-            X=HX+((i*173)%360-180); ph=(t*.13+i*.37)%1; px,py=P(X+30*np.sin(t*2+i),446+((ph*3)%1)*415); put(im,'drop',px,py,(26+i%3*6)*S,0,1+.1*np.sin(t*5+i))
-    if 12.7<t<26.5:
+            fx,fy=FRAG[i]; k=ss(t,9.6,10.1); viva=U<MORDIDA[i]
+            if viva:
+                tr=5*np.exp(-max(0,U-MORDIDA[i]+.5)*0)*(U>MORDIDA[i]-.4); px,py=P(HX+fx*k+4*np.sin(U*5+i)+tr*np.sin(U*70+i),HY+fy*k-60*np.sin(k*np.pi)+3*np.cos(U*6+i)); put(im,'frag',px,py,36*S,i*50+20*np.sin(U*4+i))
+                if i==0: MARK['frag']=(px,py)
+    if 14.4<t<26:                                         # liquido jorra do vaso
+        v=ss(t,14.4,14.9) if t<19 else 1-ss(t,22.4,24)
+        for i in range(int(16*v)):
+            q=(U*(1.1 if t<16 else .5)+i*.37)%1; sd=(-1)**i; px,py=P(HX+((i*173)%420-210)+sd*20*q,650+(sd*q*190 if sd>0 else sd*q*150)); put(im,'drop',px,py,(24+i%3*8)*S*min(1,q*5),0,1+.2*np.sin(U*14+i))
+            if i==1: MARK['drop']=(px,py)
+    # neutrofilos: saltam do vaso e investem na batida
+    if t>12.3 and t<25:
         for i in range(8):
-            X,Y=HX,HY; u=ss(t,12.7+i*.2,13.9+i*.2) if t<19 else 1; out=0 if t<19 else ss(t,23+i*.12,25+i*.12)
-            sx=X+((i*97)%240-120); ex=X+(70+8*(i%2))*np.cos(i*.785+t*.4); ey=Y+34*np.sin(i*.785+t*.4)
-            if u>0 and out<1: px,py=P(lerp(sx,ex,u),lerp(650,min(862,max(470,ey)),u)+out*0); put(im,'neu',px,py,50*S*min(1,u*3)*(1-out),t*40+i*30,1+.1*np.sin(t*6+i))
-    if 22.4<t<27.6:
+            q=(U-CHEGA[i])/.36
+            if q<=0: continue
+            a=i*.785+U*.55; inv_=np.exp(-((U/BT+i*.5)%2)*3.2) if q>1 else 0; R=1-.42*inv_; ex=HX+(98+8*(i%2))*np.cos(a)*R; ey=HY+46*np.sin(a)*R; q=min(1,q); sx=HX+((i*97)%240-120)
+            X_=lerp(sx,ex,q); Y_=lerp(650,ey,q)-70*np.sin(q*np.pi); out=0
+            if t>19:                                      # vao embora empurrados pelos macrofagos
+                out=ss(U,22.6+i*.12,23.3+i*.12); X_+=(-1 if np.cos(a)<0 else 1)*out*420; Y_-=60*np.sin(out*np.pi)
+            if out>=1: continue
+            px,py=P(X_,Y_); sq=1+.25*inv_ if q>=1 else .8; sz=58*S*min(1,.4+q); put(im,'neu',px,py,sz,U*60+i*30,sq); olhos(dr,px,py,sz,(HX-X_)/60,(HY-Y_)/60,'bravo' if out==0 else 'susto')
+            if i==0: MARK['neu']=(px,py-sz*.5)
+            d_=U-CHEGA[i]-.36
+            if 0<=d_<.16: estrela(dr,px,py,(12+d_*160)*S)
+    # macrofagos: perseguem, mordem e crescem
+    if 22.2<t<27.4:
         for i in range(3):
-            X,Y=HX+[-52,50,0][i],HY+[4,-6,10][i]; side=[-1,1,1][i]; u=ss(t,22.4+i*.2,23.4+i*.35); out=ss(t,26.1+i*.1,27.1+i*.1)
-            px,py=P(X+side*(lerp(330,18,u)+out*420)+12*np.sin(t*1.7+i),Y+8*np.sin(t*2.3+i)); put(im,'mac',px,py,112*S,20*np.sin(t*2+i),1+.14*np.sin(t*5+i*2))
-    if 26.2<t<31:
+            bx,by=[(105,-8),(-120,10),(10,52)][i]; ent=ss(U,22.4+i*.45,23.0+i*.45); sai=ss(U,26.0+i*.12,26.7+i*.12); bx+=[1,-1,1][i]*((1-ent)*330+sai*420); boca=.15+.12*np.sin(U*9+i); n=0; near=0
+            X_,Y_=HX+bx+10*np.sin(U*3+i),HY+by+8*np.sin(U*4.4+i*2)
+            for k,m in enumerate(MORDIDA):
+                if k%3!=i: continue
+                if U>=m: n+=1
+                w=ss(U,m-.30,m-.02)*(1-ss(U,m+.10,m+.36))
+                if w>near: near=w; fx,fy=FRAG[k]; X_,Y_=lerp(X_,HX+fx,w),lerp(Y_,HY+fy-6*S,w)
+                if m-.30<U<m: boca=ss(U,m-.30,m-.10)*1.0
+                elif m<=U<m+.24: boca=.55*abs(np.sin((U-m)*26))
+                d_=U-m
+                if 0<=d_<.25:
+                    qx,qy=P(HX+FRAG[k][0],HY+FRAG[k][1]); 
+                    for g in range(9): an=g*.7; r_=(18+d_*330)*S; dr.rectangle((qx+np.cos(an)*r_-2,qy+np.sin(an)*r_*.8-2,qx+np.cos(an)*r_+2,qy+np.sin(an)*r_*.8+2),fill=[(255,150,130),(230,60,70),(255,226,140)][g%3])
+            if sai>=1 or ent<=0: continue
+            px,py=P(X_,Y_); sz=(108+n*9)*S; put(im,'mac',px,py,sz,14*np.sin(U*5+i),1+.16*np.sin(U*8.4+i*2)); olhos(dr,px,py-sz*.10,sz*.95,(HX-X_)/90,.2,'fome'); bocao(dr,px,py+sz*.14,sz*.42,boca)
+            if i==0: MARK['mac']=(px,py-sz*.5)
+    # celulas-satelite: chegam em disparada, encaixam e se fundem
+    if 26.0<t<28.9:
         for i in range(6):
-            X,Y=HX,HY; r=REP[0]; u=ss(t,26.2+(i//2)*.15,r); out=ss(t,r+.25,r+1.0)
-            sd=(-1)**i; row=i//2; px,py=P(X+sd*lerp(300+row*30,[24,62,30][row],u),lerp(Y+(row-1)*40,Y+(row-1)*17,u)+3*np.sin(t*3+i))
-            if out<1: put(im,'sat',px,py,84*S*(1-out*.8),8*np.sin(t*2+i))
-        for j in range(1):
-            q=t-REP[j]-.35
-            if 0<q<.5:
-                px,py=P(*TE[j]); 
-                for k in range(8): a=k*np.pi/4; R=(40+q*160)*S; x0,y0=px+np.cos(a)*R*1.6,py+np.sin(a)*R; dr.rectangle((x0-2,y0-2,x0+2,y0+2),fill=(255,240,170))
+            g=GRUDA[i]; q=ss(U,g-.55,g); sd=(-1)**i; row=i//2; fim=ss(U,28.2+i*.04,28.6+i*.04)
+            if q<=0 or fim>=1: continue
+            tx,ty=HX+sd*[26,74,30][row],HY+[-13,2,15][row]; X_=lerp(HX+sd*360,tx,q**1.6); Y_=lerp(ty-70+row*50,ty,q)
+            px,py=P(X_,Y_); sz=88*S*(1-.7*fim)
+            if q<1:
+                for g_ in range(3): dr.line((px+sd*(40+g_*14)*S,py-10+g_*10,px+sd*(75+g_*18)*S,py-10+g_*10),fill=(255,226,214),width=2)
+            d_=U-g; put(im,'sat',px,py,sz,-sd*18*(1-q),1+(.35*np.exp(-d_*9)*np.cos(d_*30) if d_>0 else .15)); olhos(dr,px-sd*sz*.20,py-sz*.03,sz*.62,-sd*.6,0,'ok' if d_>0 else 'foco'); capacete(dr,px-sd*sz*.20,py-sz*.20,sz*.34)
+            if i==0: MARK['sat']=(px,py-sz*.42)
+            if 0<=d_<.2: estrela(dr,*P((HX+tx)/2,ty),(20+d_*260)*S)
+        d_=U-28.35
+        if 0<d_<.45:
+            px,py=P(HX,HY)
+            for k in range(16): a=k*np.pi/8; R=(30+d_*330)*S; dr.rectangle((px+np.cos(a)*R*1.5-2,py+np.sin(a)*R-2,px+np.cos(a)*R*1.5+2,py+np.sin(a)*R+2),fill=(255,240,170))
     if t>29.6:
         for i in range(18):
             q=(t*1.3+i*.37)%1; px,py=P((i*151)%720,450+(i*83)%410); r=int(4*np.sin(q*np.pi))
@@ -258,12 +313,12 @@ def final(t):
     if u>0: put(im,'hand',lerp(600,366,u)-j,478+3*np.sin(t*3),SP['hand'].width)
     return im
 def endreps(t):
-    q=U-24; x=0.; ph=0.
+    q=U-33.75; x=0.; ph=0.
     for d in (.75,.75,.375,.375,.1875,.1875,.1875,.1875):
         if x<=q<x+d: ph=(q-x)/d
         x+=d
-    a1,fl=curl(ph); e=ss(U,24,26.6)
-    a=man(dict(a1=a1,flex=fl,face='foco' if .08<ph<.6 else 'feliz',inc=4*np.sin(ph*6.28)),cx=lerp(360,330,e),cy=lerp(640,560,e),z=lerp(.5,.64,e),jx=5*e*np.sin(U*92),jy=0)
+    a1,fl=curl(ph); e=ss(U,33.75,36.4)
+    a=man(dict(a1=a1,flex=fl,face='foco' if .08<ph<.6 else 'feliz',inc=4*np.sin(ph*6.28)),cx=lerp(360,330,e),cy=lerp(640,650,e),z=lerp(.5,.57,e),jx=5*e*np.sin(U*92),jy=0)
     im=motes(Image.fromarray(a),1); d=ImageDraw.Draw(im)
     for i in range(int(6+22*e)):
         an=i*2.399+int(U*15)*.7; r0=235+30*np.sin(i*7.); d.line((W/2+np.cos(an)*r0,H/2+np.sin(an)*r0*1.5,W/2+np.cos(an)*430,H/2+np.sin(an)*640),fill=(214,255,240),width=1+i%2)
@@ -280,7 +335,7 @@ def dive(a,b,t,t0,out=False,pa=(W//2,H//2),d=.42):
     ImageDraw.Draw(m).rectangle((x-4,y-4,x+w+3,y+h+3),fill=(255,255,255),outline=(20,10,16)); m.paste(sm.resize((w,h),Image.NEAREST),(x,y)); return m
 # ---- HUD sem texto
 def hp(t):
-    return keys(t,[(0,1.),(1.75,1.),(1.85,.92),(7.98,.92),(8.1,.60),(9.95,.60),(10.2,.42),(12.8,.42),(15,.28),(18.95,.28),(19.05,.22),(20.3,.22),(20.4,.18),(21,.18),(21.1,.14),(21.93,.14),(22.03,.10),(23.4,.10),(25.6,.40),(27.7,.45),(28.5,1.),(29.3,1.),(30.2,1.25),(40,1.25)])[0]
+    return keys(t,[(0,1.),(1.75,1.),(1.85,.92),(7.98,.92),(8.1,.60),(9.95,.60),(10.2,.42),(12.8,.42),(15,.28),(18.95,.28),(19.05,.22),(20.3,.22),(20.4,.18),(21,.18),(21.1,.14),(21.93,.14),(22.03,.10),(23.4,.10),(25.6,.40),(27.7,.45),(28.6,1.),(29.2,1.),(30.2,1.25),(40,1.25)])[0]
 ICON=["..XXXX......",".X####X.....",".X####X.....","..XX##X.....","...X##X.XXX.","...X##XX###X","...X########X"[:12],"...X#######X","....X######X",".....XXXXXX."]
 def hud(im,t):
     d=ImageDraw.Draw(im); d.fontmode='1'; v=hp(t); v0=hp(t-.45); hit=v0-v>.03; x0,y0=(int(2*np.sin(U*95)),int(2*np.cos(U*80))) if hit else (0,0)
@@ -320,15 +375,59 @@ def inset(im,t,k=1.):
     x,y=10,int(lerp(-h-10,38,k)); d=ImageDraw.Draw(im); hot=red>.8
     d.rectangle((x-3,y-3,x+w+2,y+h+2),fill=(255,70,60) if hot and int(U*16)%2 else (236,236,244),outline=(12,10,16)); im.paste(s_,(x,y))
     bx,by=x+44,y+136; r=13; d.rectangle((bx-r,by-r,bx+r,by+r),outline=(255,255,255)); d.rectangle((bx-r-1,by-r-1,bx+r+1,by+r+1),outline=(20,10,16)); return im
+# ---- fichas: quem e e o que faz
+from functools import lru_cache
+import os
+FT=lambda n,q:ImageFont.truetype(os.path.join(os.path.dirname(os.path.abspath(__file__)),'fontes',f'Jersey{q}-Regular.ttf'),n)
+F1,F2,F3=FT(30,15),FT(21,10),FT(21,10)
+def escreve(d,x,y,s,f,cor,sombra=(12,10,16)):
+    for a,b in((1,0),(0,1),(1,1),(-1,0),(0,-1)): d.text((x+a,y+b),s,font=f,fill=sombra)
+    d.text((x,y),s,font=f,fill=cor)
+@lru_cache(None)
+def retrato(n):
+    o=Image.new('RGB',(58,58),(34,44,72)); d=ImageDraw.Draw(o)
+    for i in range(0,58,4): d.line((0,i,58,i),fill=(40,52,84))
+    crop=lambda k,x,y,s=116:Image.fromarray(A[k][y:y+s,x:x+s]).resize((58,58),Image.BOX)
+    if n in('fibra','forte'): o=crop('sec2' if n=='fibra' else 'heal2',240,670)
+    elif n=='sarc': o=crop('sarc',304,560)
+    elif n=='snap': o=crop('snap',290,540,140)
+    elif n in('triste','feliz'): o=Image.fromarray(cena.compor('quarto' if n=='triste' else 'gym',0,80,'triste' if n=='triste' else 'rindo','aberta')).crop((62,8,178,124)).resize((58,58),Image.BOX)
+    elif n=='halter': a=np.zeros((H,W,3))+np.array([34,44,72.]); cena.plate(a,60,60,44,.1); o=Image.fromarray(a.astype(np.uint8)).crop((2,2,118,118)).resize((58,58),Image.BOX)
+    elif n=='nervo':
+        q=[(29+6*np.sin(i*.8),i*4) for i in range(11)]; d.line(q,fill=(90,40,10),width=8); d.line(q,fill=(250,200,60),width=5)
+        for a in range(5): an=.3+a*.63; e=(q[-1][0]+17*np.cos(an),40+13*np.sin(an)); d.line((q[-1],e),fill=(250,200,60),width=2); d.ellipse((e[0]-3,e[1]-3,e[0]+3,e[1]+3),fill=(255,246,190),outline=(236,120,30))
+    else:
+        put(o,n,29,30,{'mac':54,'neu':50,'sat':54}.get(n,44))
+        if n=='mac': olhos(d,29,23,52,.3,.2,'fome'); bocao(d,29,37,24,.7)
+        if n=='neu': olhos(d,29,28,54,.3,.2,'bravo')
+        if n=='sat': olhos(d,29,31,44,.3,0,'foco'); capacete(d,29,23,24)
+    return o
+COR={'neu':(206,180,255),'mac':(255,200,84),'sat':(255,176,176),'drop':(140,214,255),'bolt':(255,232,90),'nervo':(255,220,96),'snap':(255,120,110),'frag':(255,150,130),'triste':(255,120,110),'forte':(255,214,84),'feliz':(130,236,130)}
+def fichas(im):
+    for a,b,n,nome,txt in FICHAS:
+        if not a<=U<b: continue
+        cor=COR.get(n,(130,226,214)); k=min(1,(U-a)/.14); k2=min(1,(b-U)/.10); ov=1+.12*np.sin(min(1,(U-a)/.3)*np.pi); x=int(8+(1-k)*360-(1-k2)*380); y=494; d=ImageDraw.Draw(im); d.fontmode='1'
+        if n in MARK and MARK[n]:                          # seta aponta quem e
+            mx,my=MARK[n]; my=min(470,max(66,my-6-5*abs(np.sin(U*8)))); mx=min(344,max(16,mx)); d.polygon([(mx-10,my-15),(mx+10,my-15),(mx,my)],fill=cor,outline=(12,10,16)); d.polygon([(mx-11,my-16),(mx+11,my-16),(mx,my+2)],outline=(12,10,16))
+        d.rectangle((x-3,y-3,x+346,y+69),fill=(12,10,16)); d.rectangle((x-1,y-1,x+344,y+67),fill=cor); d.rectangle((x+1,y+1,x+342,y+65),fill=(22,22,38))
+        im.paste(retrato(n),(x+4,y+4+(int(3*abs(np.sin(U*8))) if n in('neu','mac','sat') else 0)-1)); d.rectangle((x+62,y+1,x+63,y+65),fill=cor)
+        escreve(d,x+71,y+2,nome,F1,cor); escreve(d,x+71,y+36,txt[:int((U-a)*70)+1],F2,(255,255,255))
+def camadas(im,P,t):
+    d=ImageDraw.Draw(im); d.fontmode='1'
+    for i,(s,X,Y) in enumerate((('PELE',330,150),('GORDURA',420,360),('MÚSCULO',480,560),('VASO',480,650),('OSSO',480,950),('ARTÉRIA',150,1150))):
+        if t<3.35+i*.09 or t>4.75: continue
+        x,y=P(X,Y); w=d.textlength(s,font=F3); d.rectangle((x-3,y-10,x+w+4,y+9),fill=(12,10,16),outline=(236,236,244)); d.text((x+1,y-12),s,font=F3,fill=(255,255,255))
 def frame(u):
     global U
-    U=u; t=warp(u); B=(98,312)      # B: onde fica o biceps na tela do homem inteiro
-    if u>=24: return hud(endreps(t),t)
+    U=u; MARK.clear(); im=cenas(u); fichas(im); return im
+def cenas(u):
+    t=warp(u); B=(98,312)      # B: onde fica o biceps na tela do homem inteiro
+    if u>=33.75: return hud(endreps(t),t)
     if t<3.2:
         im=motes(Image.fromarray(gym(t)),t<2); brackets(im,t,2.0,112,350)
         if t>2.75: im=dive(im,section(t)[0],t,2.75,pa=(112,350))
     elif t<5.95:
-        im,P=section(t)
+        im,P=section(t); camadas(im,P,t)
         if t<5.5: brackets(im,t,4.7,*P(HX,HY)); im=inset(im,t,ss(t,3.2,3.5))
         else: im=dive(im,sarc(t),t,5.5,pa=P(HX,HY)); im=inset(im,t)
     elif t<9.75:

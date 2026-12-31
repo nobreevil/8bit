@@ -41,19 +41,20 @@ def snare(): return mix(noise(.16,900,11000,.05)*1.1,sweep(330,150,.09,.035)*.8)
 def hat(o=0): return noise(.12 if o else .035,7000,16000,.05 if o else .012)
 S=BT/4; mu=lambda x,t,g,p=0: add(x,t,g,p,mus=True)
 Em,C,Dd,B,G,Am=(40,[64,67,71]),(36,[60,64,67]),(38,[62,66,69]),(35,[59,63,66]),(43,[67,71,74]),(45,[69,72,76])
-# 18 bars of 1.5 s
-prog=[Em,Em,C,Dd, Em,Em,C,B, Em,Em,C,Dd,Em,B, G,Dd,Em,C]
+# 25 compassos de 1.5 s
+prog=[Em,Em,C,Dd, Em,Em,C,B, Em,C,Dd,B, Em,Em,C,B, Em,C,Dd,Em, B,G,Dd,Em,C]
 _=None
 riff={0:[76,_,76,79,_,76,83,_,81,79,_,76,74,_,76,_],1:[76,_,76,79,_,83,88,_,86,83,_,81,83,_,79,_],
  2:[72,_,76,79,_,76,84,_,83,79,_,76,79,_,76,_],3:[74,_,78,81,_,78,86,_,84,81,_,78,81,83,84,86],
  4:[88,_,87,88,_,83,79,_,76,79,83,88,_,86,83,_],7:[75,78,83,_,78,83,87,_,83,87,90,_,87,90,95,_],
  'G':[79,_,83,86,_,83,91,_,90,86,_,83,86,_,83,_],'D':[78,_,81,86,_,81,90,_,88,86,_,81,86,88,90,_],
  'E':[88,_,91,95,_,91,88,_,86,88,_,91,88,86,83,_],'C':[84,88,91,96,91,88,84,88,91,96,91,88,95,93,91,90]}
-mel=[0,1,2,3, 4,1,2,7, 0,_,4,3,_,7, 'G','D','E','C']
-for b in range(18):
-    root,ch=prog[b]; t0=b*1.5; quiet=b==8; big=b>=14
+mel=[0,1,2,3, 4,1,2,7, 0,2,3,_, 4,4,2,7, 1,2,3,4, 7,'G','D','E','C']
+for b in range(25):
+    root,ch=prog[b]; t0=b*1.5; big=b>=21
     for i in range(16):
-        t=t0+i*S
+        t=t0+i*S; quiet=17.2<t<18.74
+        if t>=END: break
         # galloping bass
         if not quiet:
             if i%4!=1: mu(tr(root+(12 if i%4==3 else 0),S*.9),t,.42)
@@ -62,13 +63,13 @@ for b in range(18):
         mu(pul(ch[i%3]+(12 if (i//3)%2 else 0),S*.9,.125,dec=.06),t,.10 if not quiet else .07,-.45 if i%2 else .45)
         # drums
         if quiet:
-            if i>=8: mu(snare(),t,.12+.045*(i-8))
+            if t>=18: mu(snare(),t,.12+.05*(t-18)/S)
         else:
             if i in(0,6,8,10) or(big and i in(3,14)): mu(kickd(),t,.75)
             if i in(4,12): mu(snare(),t,.55)
             if b%4==3 and i>=12: mu(snare(),t,.3+.08*(i-12))
             mu(hat(i%4==2),t,.17 if i%2==0 else .10,.25)
-        if b in(0,4,14) and i==0: mu(noise(1.1,3500,15000,.35),t,.30)
+        if (b in(0,5,21) and i==0) or abs(t-18.75)<.01: mu(noise(1.1,3500,15000,.35),t,.30)
         # lead + echo + harmony
         k=mel[b]
         if k is not _:
@@ -79,7 +80,7 @@ for b in range(18):
                 x=pul(n,S*L_*.96,.5 if big else .25,vib=1 if L_>1 else 0,dec=.35); mu(x,t,.19,-.08); mu(pul(n,S*L_*.8,.125,dec=.15),t+S*3,.05,.6)
                 if big: mu(pul(n-(5 if k in('G','D') else 12),S*L_*.9,.25,dec=.3),t,.08,.3)
 # last-bar rush
-for i in range(8): mu(pul(76+i*2,S*.45,.5,dec=.1),26.25+i*S,.08)
+for i in range(8): mu(pul(76+i*2,S*.45,.5,dec=.1),END-.75+i*S,.08)
 MUS*=.95
 # reuse the sfx code, mapped to the new timeline
 sfx=r'''# ---- sfx, aligned with timeline in render.py
@@ -112,7 +113,7 @@ add(sweep(60,140,3.5,5),12.9,.12)
 whoosh(16.75,.4)
 add(sweep(160,420,1.0,2),18.0,.13); zap(18.95,.35); thud(18.95,.6); zap(19.2,.25)
 whoosh(19.55,.4)
-for x in (20.3,21.0,21.93): zap(x,.24)
+for x in (20.3,21.0,21.7): zap(x,.24)
 whoosh(22.2,.35)
 for x in np.arange(22.6,25.9,.21): blub(x,.13,rng.uniform(140,300)); 
 for x in np.arange(23,25.9,.42): add(noise(.07,500,2500,.02),x,.2)
@@ -123,15 +124,21 @@ whoosh(33.9,.4,150,1500,.6); pop(34.3,60,.14); thud(35.75,.8)
 '''
 sfx=re.sub(r'whoosh\(33\.9.*','',sfx)
 _a=add
-def add(x,t,g=1,pan=0,mus=False): _a(x,inv(t) if t<=35.75 else t-11.75,g*.62,pan)
+def add(x,t,g=1,pan=0,mus=False): _a(x,inv(t) if t<=35.75 else t-2.0,g*.62,pan)
 exec(sfx)
 add=_a
-for u in (3,4.5,7.5,9,12,14.25,16.5,18.75,21.75): thud(u,.30); whoosh(u-.28,.3,400,6000,.4)
+for u in (3,5.25,9,11.25,17.25,19.5,22.5,26.25,31.5): thud(u,.30); whoosh(u-.28,.3,400,6000,.4)
 for u in (0,.375,.75,1.125): whoosh(u,.2,400,3000,.25)
-for u in (6,13.5,24): thud(u,.8); add(noise(.9,300,7000,.22),u,.4)
-x=24.
+for u in (7.5,18.75,33.75): thud(u,.8); add(noise(.9,300,7000,.22),u,.4)
+x=33.75
 for d in (.75,.75,.375,.375,.1875,.1875,.1875,.1875): whoosh(x,.25,500,4000,d*.6); add(noise(.04,2000,7000,.01),x+d*.72,.4); x+=d
+for u in [q[0] for q in FICHAS]:                                   # ficha aparece
+    for i,m in enumerate((76,83,88)): add(pulse(f(m),.09,.25,.05),u+i*.045,.16)
+for u in CHEGA: whoosh(u-.1,.22,700,6000,.22); add(sweep(700,240,.09,.04,'sq'),u+.33,.10); thud(u+.33,.16)
+for u in MORDIDA: add(noise(.05,500,3500,.02),u-.09,.45); add(noise(.09,300,2200,.03),u,.7); add(sweep(420,120,.12,.05,'sq'),u,.16)
+for i,u in enumerate(GRUDA): whoosh(u-.2,.25,500,5000,.25); thud(u,.35); add(pulse(f(72+[0,4,7,12,16,19][i]),.16,.5,.07),u,.16)
+for u in np.arange(29.625,31.4,.75): add(sweep(130,330,.3,.15),u,.25)
 out=np.stack([MUS[0]+L,MUS[1]+R],1)[:N]; out=np.tanh(out/np.percentile(abs(out),99.5)*1.05)
 out[-int(.03*SR):]*=np.linspace(1,0,int(.03*SR))[:,None]
 wavfile.write('audio2.wav',SR,(out*.84*32767).astype(np.int16))
-for a in range(0,27,3): print(a,round(float(np.sqrt((MUS[:,a*SR:(a+3)*SR]**2).mean())),3),round(float(np.sqrt((L[a*SR:(a+3)*SR]**2).mean())),3))
+for a in range(0,36,6): print(a,round(float(np.sqrt((MUS[:,a*SR:(a+6)*SR]**2).mean())),3),round(float(np.sqrt((L[a*SR:(a+6)*SR]**2).mean())),3))
