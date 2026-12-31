@@ -55,28 +55,56 @@ def shorts():
     w = m & (Y < 457+4*np.sin(X*.024)); c[w] = ramp(I+.1*((X % 6) < 2)-.05, [(20,22,34),(32,36,52),(52,57,76),(76,82,104)], 0)[w]; outline(c, m, (8,9,16)); return c, binary_dilation(m)
 @lru_cache(None)
 def head(face):
-    c = np.zeros((H, W, 3)); m = pmask(HEAD); hurt = face in ('forca', 'dor')
-    h = bump(112,42,52,40,0,6)+bump(150,72,22,14,.4,5)+bump(130,106,34,18,.35,5)+groove([(160,54),(148,57),(140,60)], 4, 6)+groove([(170,86),(163,82),(160,76)], 2.5, 4)+groove([(152,84),(150,94),(152,106)], 3, 3 if not hurt else 7)+groove([(140,78),(126,96),(116,112)], 5, 3)+bump(161,50,8,5,.2,3)+bump(162,120,9,8,0,3)
-    if face == 'feliz': h += bump(150,84,12,10,0,5)
-    I = relief(m, h, 40); I = I+.10*np.exp(-(((X-132)/22)**2+((Y-24)/13)**2))-.10*(X < 84)*((84-X)/30); skin_paint(c, m, np.clip(I, 0, 1)); outline(c, m)
-    p = Pen(c); d = p.d
-    L = lambda q, col=LINE, w=1: d.line([tuple(a) for a in q], fill=col, width=w)
+    """neutro | foco | forca | grito | medo | triste | dor | feliz | rindo"""
+    c = np.zeros((H, W, 3)); hurt = face in ('forca', 'dor', 'grito'); jaw = {'grito': 9, 'medo': 3, 'rindo': 4, 'dor': 2}.get(face, 0)
+    m = pmask([(x-(jaw*.35 if y > 104 and x > 120 else 0), y+(jaw if y > 104 and x > 120 else jaw*.5 if y > 104 else 0)) for x, y in HEAD])
+    h = bump(112,42,52,40,0,5)+bump(143,84,22,13,.25,6 if face in ('feliz', 'rindo') or hurt else 3)+bump(126,108+jaw*.6,36,17,.3,5)+groove([(170,87),(163,84),(159,78)], 2.5, 4)+bump(160,51,10,5,.25,4)+bump(160,120+jaw,9,8,0,3)+groove([(118,92),(134,108),(150,118+jaw)], 5, 2)
+    if hurt: h += groove([(152,82),(145,92),(146,106+jaw)], 2.5, 7)
+    I = relief(m, h, 40, 2.6); I = .13+.90*I+.08*np.exp(-(((X-132)/22)**2+((Y-24)/13)**2))-.10*(X < 84)*((84-X)/30)-.13*np.exp(-(((X-152)/13)**2+((Y-61)/6)**2)); skin_paint(c, m, np.clip(I, 0, 1))
+    if hurt or face == 'rindo':
+        g = m & (np.hypot((X-141)/15, (Y-84)/9) < 1) & ck; c[g] = c[g]*.55+np.array([226,52,52])*.45
+    outline(c, m); p = Pen(c); d = p.d; DK = (40,14,20); WH = (252,246,238)
+    L = lambda q, col=LINE, w=1: d.line([tuple(a) for a in q], fill=col, width=w); P = lambda q, f, o=None: d.polygon([tuple(a) for a in q], fill=f, outline=o)
     d.polygon(spline([(90,60),(98,55),(107,60),(108,71),(103,82),(97,90),(91,88),(89,76)]), fill=SKIN[3], outline=LINE); L([(94,64),(99,60),(104,64),(104,73),(99,80),(97,84)], SKIN[1], 2); L([(96,70),(100,68),(100,75),(96,78)], SKIN[0], 2); L([(92,62),(98,57),(105,61)], SKIN[5])
-    by = {'neutro': 0, 'forca': 3, 'dor': 2, 'triste': -1, 'feliz': -2}[face]
-    if face == 'triste': br = [(139,52),(148,45),(161,45),(163,49),(150,50),(141,55)]
-    elif hurt: br = [(138,46),(150,49),(164,56),(163,60),(150,54),(139,51)]
-    else: br = [(138,50+by),(149,45+by),(163,49+by),(164,53+by),(150,50+by),(140,54+by)]
-    d.polygon(br, fill=(44,20,24))
-    if hurt: L([(144,61),(152,63),(161,61)], (40,14,20), 2); L([(142,58),(146,60)], SKIN[1]); L([(141,65),(145,63)], SKIN[1]); L([(146,67),(154,68)], SKIN[1])
-    elif face == 'triste': d.polygon([(147,60),(153,57),(161,59),(160,64),(151,64)], fill=(250,240,232)); d.rectangle((155,60,159,64), fill=(50,30,26)); L([(145,60),(153,56),(162,58)], (40,14,20), 2); L([(148,67),(157,68)], SKIN[1])
-    else: d.polygon([(147,60),(153,56),(161,57),(161,63),(152,64)], fill=(250,244,236)); d.rectangle((156,57,160,63), fill=(52,74,44)); d.rectangle((157,58,159,61), fill=(14,12,14)); d.point((159,58), fill=(255,255,255)); L([(145,60),(152,55),(162,56)], (40,14,20), 2); L([(149,66),(158,65)], SKIN[2])
-    L([(163,83),(167,81),(170,83)], (92,30,34), 2); L([(160,78),(162,83)], SKIN[2])
-    if hurt: d.polygon([(150,96),(158,93),(168,95),(169,100),(168,106),(158,108),(151,104)], fill=(70,12,20), outline=(60,16,22)); d.polygon([(152,98),(167,96),(168,100),(153,101)], fill=(250,248,240)); d.polygon([(153,103),(168,101),(166,105),(156,106)], fill=(234,228,218)); [L([(x,96),(x,106)], (176,160,152)) for x in (156,160,164)]; L([(147,90),(145,100),(148,110)], SKIN[1])
-    elif face == 'triste': L([(169,102),(161,101),(154,106)], (112,34,38), 2); L([(158,109),(164,108)], SKIN[1])
-    elif face == 'feliz': d.polygon([(151,94),(158,99),(169,98),(167,104),(158,105)], fill=(250,246,238), outline=(106,28,34)); L([(149,91),(151,95)], SKIN[0], 2); L([(145,86),(147,96)], SKIN[2])
-    else: L([(168,102),(160,102),(154,103)], (112,34,38), 2); L([(159,107),(165,107)], SKIN[2])
-    if face == 'dor': d.ellipse((146,70,150,77), fill=(140,214,250), outline=(40,96,150)); d.point((147,73), fill='white')
+    # sobrancelha
+    BR = {'neutro': [(134,49),(147,42),(163,46),(165,51),(148,48),(136,54)], 'foco': [(133,43),(148,46),(165,54),(165,59),(148,52),(134,49)], 'forca': [(132,42),(148,47),(166,57),(165,62),(148,54),(133,49)], 'grito': [(134,48),(147,45),(165,53),(165,58),(148,51),(136,54)],
+          'dor': [(133,52),(148,46),(165,45),(166,50),(149,52),(136,58)], 'medo': [(134,48),(148,38),(163,36),(165,41),(150,44),(137,53)], 'triste': [(133,53),(147,44),(163,40),(165,45),(150,50),(136,58)], 'feliz': [(134,46),(147,37),(162,41),(164,46),(148,43),(136,51)], 'rindo': [(134,45),(147,36),(162,40),(164,45),(148,42),(136,50)]}[face]
+    P(BR, (44,20,24)); L([BR[0], BR[1], BR[2]], (92,44,42))
+    # olho
+    def eye(top, bot, ix, iy, r, wide=False):
+        P(top+bot[::-1], WH); d.ellipse((ix-r, iy-r, ix+r, iy+r), fill=(56,96,60)); d.ellipse((ix-r+2, iy-r+2, ix+r-1, iy+r-1), fill=(12,12,14)); d.rectangle((ix+1, iy-r+1, ix+2, iy-r+2), fill='white'); L(top, DK, 3); L(bot, SKIN[1])
+    if face == 'neutro': eye([(140,60),(148,54),(162,56)], [(143,65),(152,67),(162,65)], 157, 60, 4)
+    elif face == 'foco': eye([(140,58),(150,58),(163,61)], [(143,65),(152,67),(162,66)], 157, 63, 3)
+    elif face == 'medo': eye([(139,59),(148,49),(162,52)], [(141,66),(151,70),(162,67)], 158, 61, 3); L([(142,73),(152,75),(160,73)], SKIN[2])
+    elif face == 'triste': eye([(139,63),(149,57),(162,56)], [(143,67),(152,69),(162,66)], 155, 63, 4); L([(143,72),(155,73)], SKIN[1])
+    elif face == 'feliz': eye([(140,59),(148,53),(162,55)], [(143,64),(152,63),(162,64)], 157, 59, 4); L([(136,60),(131,57)], SKIN[1]); L([(136,63),(131,64)], SKIN[1])
+    elif face == 'rindo': L([(140,63),(146,57),(154,56),(163,61)], DK, 3); L([(136,60),(130,57)], SKIN[1]); L([(136,64),(130,65)], SKIN[1])
+    else: L([(140,57),(150,63),(163,62)], DK, 3); L([(140,68),(150,64),(162,66)], DK, 2); [L([(138,q0),(129,q1)], SKIN[1]) for q0, q1 in ((58,54),(62,62),(67,70))]; L([(158,54),(164,52)], SKIN[1], 2); L([(156,74),(163,71),(168,74)], SKIN[1])
+    L([(162,85),(166,82),(170,84)], (92,30,34), 2); L([(158,79),(160,85)], SKIN[2])
+    # boca
+    LP = (132,42,46)
+    if face in ('forca', 'dor'):
+        P([(140,97),(150,92),(168,93),(171,97),(168,108),(152,110),(142,106)], (70,12,20), DK); P([(143,97),(151,94),(168,95),(169,100),(144,101)], WH); P([(144,103),(169,102),(166,107),(152,108)], (232,226,216)); [L([(x,95),(x,107)], (170,152,146)) for x in (149,154,159,164)]; L([(136,90),(134,101),(139,112)], SKIN[1], 2)
+    elif face == 'grito':
+        P([(143,95),(152,90),(168,92),(170,97),(166,118),(154,123),(144,113)], (58,8,18), DK); P([(147,95),(153,92),(168,94),(168,99),(148,100)], WH); d.ellipse((149,109,163,120), fill=(206,72,84), outline=(120,26,40)); L([(149,112),(156,118)], (232,226,216), 2); L([(138,88),(136,102),(140,116)], SKIN[1], 2)
+    elif face == 'medo': P([(151,99),(158,95),(168,97),(167,106),(154,107)], (70,12,20), DK); P([(153,99),(159,97),(167,98),(167,100),(154,101)], WH)
+    elif face == 'triste': L([(170,102),(160,100),(149,107)], LP, 3); L([(155,112),(164,111)], SKIN[1])
+    elif face == 'feliz': P([(141,93),(150,99),(170,97),(166,106),(153,107),(144,101)], WH, DK); L([(143,95),(152,102),(168,101)], (176,160,152)); L([(140,89),(138,95)], SKIN[0], 2); L([(136,84),(137,98)], SKIN[2])
+    elif face == 'rindo': P([(139,91),(150,96),(170,94),(167,108),(155,113),(144,106)], (70,12,20), DK); P([(142,93),(151,97),(169,96),(168,101),(151,102),(144,98)], WH); d.ellipse((150,104,162,111), fill=(206,72,84)); L([(135,82),(135,98)], SKIN[2], 2)
+    elif face == 'foco': L([(168,101),(158,103),(149,101)], LP, 3); L([(147,97),(146,104)], SKIN[1])
+    else: L([(168,102),(159,102),(151,104)], LP, 3); L([(157,108),(165,108)], SKIN[2])
+    if hurt:                                                        # veia da testa, suor e lagrima
+        L([(118,20),(122,27),(118,33),(123,41),(120,48)], SKIN[1], 2); L([(122,27),(128,32)], SKIN[1]); L([(119,20),(123,27),(119,33),(124,41)], SKIN[5])
+    if face in ('dor', 'grito', 'medo'):
+        for x, y, r in ([(140,74,3)] if face != 'medo' else [])+[(116,38,3), (130,18,2)]: P([(x, y-r*2), (x-r, y+1), (x+r, y+1)], (150,218,250)); d.ellipse((x-r, y-r+1, x+r, y+r+1), fill=(120,196,242), outline=(36,88,150)); d.point((x-1, y), fill='white')
     p.end(); return c, binary_dilation(m)
+@lru_cache(64)
+def headrot(face, inc):
+    """cabeca inclinada: inc > 0 olha para baixo, < 0 joga para tras"""
+    c, m = head(face); 
+    if not inc: return c, m
+    a = np.radians(inc); x, y = X-92, Y-116; sx = np.round(x*np.cos(a)+y*np.sin(a)+92).astype(int); sy = np.round(-x*np.sin(a)+y*np.cos(a)+116).astype(int); ok = (sx >= 0) & (sx < W) & (sy >= 0) & (sy < H); sx = np.clip(sx, 0, W-1); sy = np.clip(sy, 0, H-1)
+    return c[sy, sx], m[sy, sx] & ok
 
 # ---------------------------------------------------------------- braco
 def limb(p0, p1, front, back, st):
@@ -85,11 +113,13 @@ def limb(p0, p1, front, back, st):
     u = ((X-p0[0])*ax+(Y-p0[1])*ay)/L; v = (X-p0[0])*px+(Y-p0[1])*py; k = np.linspace(-.12, 1.12, len(front)); f = np.interp(u, k, front); b = np.interp(u, k, back)
     t = np.where(v > 0, v/f, v/b); m = (abs(t) < 1) & (u > -.12) & (u < 1.12); z = np.sqrt(np.clip(1-t*t, 0, 1))
     I = np.clip((px*t*LX+py*t*LY)+z*LZ, 0, 1); return m, I, u, t
+def mvein(c, bx, by, ax, ay, ln, wd, m2, fx):
+    k = c.copy(); p = Pen(k); p.line([(bx+ln*t*ax+(wd*.42+3*np.sin(t*6))*ay, by+ln*t*ay-(wd*.42+3*np.sin(t*6))*ax) for t in np.linspace(-.7, .75, 14)], SKIN[2] if fx < .5 else SKIN[1], 1 if fx < .5 else 2); p.end(); c[~m2] = k[~m2]
 def arm(c, S, a1, flex, red=0., fist=True, hand=None):
     """a1: angulo do braco (0 = pendurado, 90 = para frente). flex: flexao do cotovelo em graus."""
     r1 = np.radians(90-a1); L1, L2 = 176, 158; E_ = (S[0]+L1*np.cos(r1), S[1]+L1*np.sin(r1)); r2 = r1-np.radians(flex); Hn = (E_[0]+L2*np.cos(r2), E_[1]+L2*np.sin(r2)); fx = min(1, flex/120)
     g = 25+15*fx
-    fr = [30,33,30,28+6*fx,31+16*fx,33+23*fx,32+22*fx,27+12*fx,24+2*fx,24,22]; bk = [30,34,36,37,37,35,31,27,24,23,22]
+    fr = [30,33,31,31,32,33,32,30,27,25,23]; bk = [30,35,39,42,42,40,36,31,26,23,22]
     m1, I1, u, t = limb(S, E_, fr, bk, 0)
     gv = lambda t0, w, h, a, b: h*np.exp(-((t-t0)/w)**2)*np.clip((u-a)/.1, 0, 1)*np.clip((b-u)/.1, 0, 1)
     I1 = I1-gv(-.22+.12*np.sin(u*5), .13, .30, .30, .92)+gv(.30, .22, .10+.12*fx, .38, .88)-gv(-.62, .1, .14, .3, .7)+.05*np.sin(u*17+t*3)*(abs(t) < .8)
@@ -99,14 +129,18 @@ def arm(c, S, a1, flex, red=0., fist=True, hand=None):
     g2 = lambda t0, w, h, a, b: h*np.exp(-((t2-t0)/w)**2)*np.clip((u2-a)/.1, 0, 1)*np.clip((b-u2)/.1, 0, 1)
     I2 = I2-g2(.25-.4*u2, .11, .22, .1, .8)-g2(-.45, .10, .15, .15, .7)+g2(.55, .15, .10, .05, .6)+.05*np.sin(u2*15+t2*4)
     dm = np.hypot(X-E_[0], Y-E_[1]) < 23
-    dc = (S[0]+4+10*np.sin(np.radians(a1)), S[1]-2); d = bump(dc[0], dc[1]+8, 47, 56, -np.radians(a1)*.9, 1); md = d > 0; q = np.where(md, d, 0); gy, gx = np.gradient(gaussian_filter(q*38, 1.2)); n = np.sqrt(gx*gx+gy*gy+1); Id = np.clip((-gx*LX-gy*LY+LZ)/n, 0, 1)-.13*np.exp(-((X-dc[0]+8+.18*(Y-dc[1]))/4)**2)*(Y > dc[1]-10)-.10*np.exp(-((X-dc[0]-17+.1*(Y-dc[1]))/3.5)**2)*(Y > dc[1])
+    dc = (S[0]+2+8*np.sin(np.radians(a1)), S[1]-4); d = bump(dc[0]-2, dc[1]-3, 38, 47, -np.radians(a1)*.9, 1); md = d > 0; q = np.where(md, d, 0); gy, gx = np.gradient(gaussian_filter(q*32, 1.2)); n = np.sqrt(gx*gx+gy*gy+1); Id = np.clip((-gx*LX-gy*LY+LZ)/n, 0, 1)-.13*np.exp(-((X-dc[0]+8+.18*(Y-dc[1]))/4)**2)*(Y > dc[1]-10)-.10*np.exp(-((X-dc[0]-17+.1*(Y-dc[1]))/3.5)**2)*(Y > dc[1])
+    # biceps: ventre muscular proprio, encurta e sobe quando o cotovelo dobra
+    ax, ay = np.cos(r1), np.sin(r1); ub = .60-.05*fx; vb = 8+12*fx; bx, by = S[0]+L1*ub*ax+vb*ay, S[1]+L1*ub*ay-vb*ax; ln, wd = 74-14*fx, 26+9*fx; bq = bump(bx, by, ln, wd, r1+.05, 1); mb = bq > 0; rl = -(X-bx)*ay*-1-(Y-by)*ax
+    gy, gx = np.gradient(gaussian_filter(np.where(mb, bq, 0)*(24+8*fx), 1.)); n = np.sqrt(gx*gx+gy*gy+1); Ib = np.clip((-gx*LX-gy*LY+LZ)/n+.04, 0, 1)
+    ub_ = ((X-bx)*ax+(Y-by)*ay)/ln; vb_ = ((X-bx)*ay-(Y-by)*ax)/wd; Ib = Ib-(.10+.10*fx)*np.exp(-((vb_-.12-.18*ub_)/.09)**2)*(abs(ub_) < .75)+.05*np.sin(ub_*13+vb_*3)*(vb_ < .4)
     # sombra do braco no tronco
-    sh = np.zeros((H, W), bool); mm = m1 | m2; sh[4:, 3:] = mm[:-4, :-3]; body = arm.body & sh & ~mm; c[body] = c[body]*.66
+    sh = np.zeros((H, W), bool); mm = m1 | m2 | mb; sh[4:, 3:] = mm[:-4, :-3]; body = arm.body & sh & ~mm; c[body] = c[body]*.66
     order = [(m1, I1), (dm, None), (m2, I2)]
-    tot = m1 | m2 | dm | md
-    skin_paint(c, m1, np.clip(I1, 0, 1)); jd = dm & ~m2; skin_paint(c, jd & ~m1, np.clip(I1*0+np.clip((X-E_[0])/23*LX+(Y-E_[1])/23*LY+.6, 0, 1), 0, 1)); skin_paint(c, m2, np.clip(I2, 0, 1)); skin_paint(c, md, Id)
+    tot = m1 | m2 | dm | md | mb
+    skin_paint(c, m1, np.clip(I1, 0, 1)); jd = dm & ~m2; skin_paint(c, jd & ~m1, np.clip(I1*0+np.clip((X-E_[0])/23*LX+(Y-E_[1])/23*LY+.6, 0, 1), 0, 1)); w_ = np.clip((ub_+1.0)/.55, 0, 1)*np.clip((1.02-ub_)/.35, 0, 1); skin_paint(c, mb, np.clip(np.where(m1, Ib*w_+I1*(1-w_), Ib), 0, 1)); e = binary_dilation(mb) & ~mb & m1 & (vb_ < 0) & (ub_ > -.62); c[e] = SKIN[1]; skin_paint(c, m2, np.clip(I2, 0, 1)); mvein(c, bx, by, ax, ay, ln, wd, m2, fx); skin_paint(c, md, Id)
     e = m2 & ~binary_dilation(~m2 & (m1 | dm), iterations=1); cr = m2 & ~e & (u2 > .02); c[cr] = SKIN[1]
-    e = md & binary_dilation(~md & m1, iterations=1); c[e] = SKIN[1]; o = binary_dilation(tot) & ~tot & ~(arm.body & (Y < S[1]-6)); c[o] = LINE
+    e = md & binary_dilation(~md & (m1 | mb), iterations=1); c[e] = SKIN[1]; o = binary_dilation(tot) & ~tot & ~(arm.body & (Y < S[1]-6)); c[o] = LINE
     p = Pen(c)                                                      # veias
     for q0, a, b in ((.18, .12, .9), (-.12, .3, .95)):
         ps = [(E_[0]+(Hn[0]-E_[0])*w+np.sin(r2)*(q0*24+4*np.sin(w*9)), E_[1]+(Hn[1]-E_[1])*w-np.cos(r2)*(q0*24+4*np.sin(w*9))) for w in np.linspace(a, b, 12)]; p.line(ps, SKIN[4] if q0 > 0 else SKIN[2])
@@ -202,10 +236,10 @@ def quarto():
     p.end(); m = pmask([(236,332),(282,310),(372,304),(372,520),(236,520),(230,420)]); c[m] = ramp(relief(m, 5*np.sin(X*.09+Y*.05)*np.sin(Y*.035+X*.02)*2, 30, 2.5)*.9, [(12,40,44),(20,60,62),(32,86,84),(52,114,106),(86,148,132)], .3)[m]; outline(c, m, (8,24,28)); m2 = m & (Y < 352-.2*(X-236)); c[m2] = ramp(relief(m, 0, 20)*.9, [(120,130,116),(178,184,160),(222,222,196),(248,246,224)], .3)[m2]
     beams(c, 330, (252,240,176), .30, 480); return c
 
-def compor(bg='gym', a1=0., flex=60., face='neutro', mao='halter', resp=0.):
+def compor(bg='gym', a1=0., flex=60., face='neutro', mao='halter', resp=0., inc=0):
     """monta um quadro 360x640 do personagem na pose pedida"""
     c = (gym() if bg == 'gym' else quarto()).copy(); mk = np.zeros((H, W), bool)
-    for l, m in (torso(), shorts(), head(face)): c[m] = l[m]; mk |= m
+    for l, m in (torso(), shorts(), headrot(face, int(round(inc)))): c[m] = l[m]; mk |= m
     arm.body = mk; E_, Hn, r2, tot = arm(c, (74, 212+resp), a1, flex)
     if mao == 'halter': grip(c, *Hn, r2); plate(c, Hn[0]+8*np.cos(r2), Hn[1]+8*np.sin(r2), 40, r2*.5)
     elif mao == 'aberta': openhand(c, *Hn, r2)

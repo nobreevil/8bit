@@ -1,7 +1,7 @@
 """Corte anatomico do braco e sarcomeros: 5 fases geradas por equacoes."""
 from base import *
 FC = [235,268,300,350,384,421]; FH = [15.6,14.6,14.2,15.2,15.2,17.2]
-TE = [(120,235),(275,268),(140,300),(285,350),(75,384),(265,421)]
+TE = [(180,350)]   # uma lesao so, no centro: o olho sabe onde olhar
 MU0, MU1 = 218, 440
 xs_ = np.arange(W)
 
@@ -145,7 +145,7 @@ def inflame(c):
     r = np.random.default_rng(71); p = Pen(c)
     for x, y in [(40,235),(300,235),(60,268),(230,300),(120,350),(310,384),(190,384),(120,421),(320,421),(210,235)]:
         for _ in range(110): a, R = r.uniform(0, 6.28), abs(r.normal(0, 9)); X_, Y_ = x+R*np.cos(a)*1.5, y+R*np.sin(a)*.7; p.d.point((X_, Y_), fill=[(70,18,84),(104,30,110),(52,8,52)][int(r.integers(3))])
-    for k, x0 in enumerate((70, 190, 330)):                         # nervos expostos
+    for k, x0 in enumerate(()):                         # nervos expostos
         y1 = [300, 350, 268][k]; pts = [(x0+6*np.sin(t*4+k), 210+(y1-210)*t) for t in np.linspace(0, 1, 14)]; p.tube(pts, 2.4, GOLD, out=(90,30,8))
         for j in range(7): a = -.9+j*.75; b = pts[-1]; e = (b[0]+17*np.cos(a), b[1]+10*np.sin(a)); p.tube([b, (b[0]+8*np.cos(a+.3), b[1]+5*np.sin(a+.3)), e], 1, GOLD, out=(110,40,8)); p.d.ellipse((e[0]-2, e[1]-2, e[0]+2, e[1]+2), fill=(255,236,130), outline=(236,140,30))
     p.end()
@@ -153,10 +153,10 @@ def inflame(c):
 
 def repair(c):
     zone = np.zeros((H, W), bool); r = np.random.default_rng(81); N = noise(9, 5, 2, 82)
-    for k, (yc, h) in enumerate(zip(FC, FH)):
+    for k, (yc, h) in [(3, (FC[3], FH[3]))]:
         cx = 180+[0,-14,18,-10,12,4][k]; w_ = 98+[0,14,-8,8,-6,10][k]; m = (abs(Y-yc-wav(X, (1.3,.031+.004*k,k*1.7))) < h*.92) & (abs(X-cx) < w_+10*(N-.5)*2); zone |= m
     c[zone] = ramp(noise(6, 4, 3, 83)*1.0-.06, [(48,20,12),(82,38,18),(118,60,28),(152,86,42)], .7)[zone]
-    for k, (yc, h) in enumerate(zip(FC, FH)):
+    for k, (yc, h) in [(3, (FC[3], FH[3]))]:
         cx = 180+[0,-14,18,-10,12,4][k]; p = Pen(c); nd = [(cx+s*r.uniform(38, 92), yc+r.uniform(-.75, .75)*h) for s in (-1, 1) for _ in range(9)]
         for a in range(len(nd)):
             for b in sorted(range(len(nd)), key=lambda j: np.hypot(nd[j][0]-nd[a][0], (nd[j][1]-nd[a][1])*1.5))[1:5]:
@@ -178,10 +178,10 @@ def up(c): return np.clip(c, 0, 255).astype(np.uint8).repeat(2, 0).repeat(2, 1)
 def build():
     b = np.zeros((H, W, 3)); skin(b); low = b.copy(); bone(low); deep(low); A = {}
     ok = fibers(low.copy()); A['sec2'] = up(ok); t = ok.copy()
-    for i, (x, y) in enumerate(TE): tear(t, x, y, FH[i], 90+i)
+    for i, (x, y) in enumerate(TE): tear(t, x, y, 19, 93+i, 1.35)
     A['torn2'] = up(t)
     q = np.zeros((H, W, 3)); skin(q, 1); q[440:] = low[440:]; fibers(q, .86, -.09, 'inf'); g = (Y > 219) & (Y < 439) & (noise(34, 9, 3, 78)+bay*.12 > .69); q[g] = q[g]*.35+ramp(noise(8, 5, 2, 79), [(150,60,10),(206,104,20),(244,160,56)], .8)[g]*.65
-    for i, (x, y) in enumerate(TE): tear(q, x, y, FH[i]*.85, 90+i, .72)
+    for i, (x, y) in enumerate(TE): tear(q, x, y, 17, 93+i, 1.15)
     inflame(q); A['inf2'] = up(q); r = ok.copy(); repair(r); A['rep2'] = up(r); A['heal2'] = up(fibers(low.copy(), 1.09, .10, 'heal'))
     return A
 
